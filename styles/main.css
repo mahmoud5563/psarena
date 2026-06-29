@@ -1,1 +1,46 @@
-/* main.css placeholder */
+/* Base typography */
+body {
+    font-family: 'Cairo', sans-serif;
+}
+
+/* Mobile sidebar: hidden off-screen by default, slides in when open */
+@media (max-width: 1023px) {
+    #sidebar {
+        transform: translateX(100%);
+    }
+
+    #sidebar.open {
+        transform: translateX(0);
+    }
+}
+
+/* Sidebar backdrop overlay */
+.sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    z-index: 30;
+    transition: opacity 0.3s ease;
+}
+
+.sidebar-overlay.active {
+    opacity: 1;
+}
+
+/* Loading spinner */
+.loading-spinner {
+    width: 24px;
+    height: 24px;
+    border: 3px solid rgba(0, 0, 0, 0.1);
+    border-top-color: #2563eb;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
