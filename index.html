@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم الفواتير | Dashboard</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js CDN for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons CDN for modern icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    
+    <!-- Google Fonts: Cairo for Arabic UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body class="bg-slate-100 antialiased">
+
+    <!-- Loading Screen for Dashboard -->
+    <div id="dashboard-loading" class="hidden fixed inset-0 bg-white z-50 flex items-center justify-center">
+        <div class="text-center">
+            <div class="loading-spinner mx-auto mb-4" style="width: 40px; height: 40px;"></div>
+            <p class="text-slate-600 font-semibold">جاري تحميل لوحة التحكم...</p>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Container (hidden by default) -->
+    <div id="dashboard-container" class="hidden">
+        <div class="flex flex-col lg:flex-row h-screen bg-slate-100">
+            <!-- Mobile Header -->
+            <header class="lg:hidden bg-white shadow-sm p-4 flex justify-between items-center">
+                <h1 id="mobile-page-title" class="text-lg font-semibold text-slate-800">لوحة التحكم</h1>
+                <button id="mobile-menu-toggle" class="p-2 rounded-lg hover:bg-slate-100">
+                    <i data-lucide="menu" class="w-6 h-6 text-slate-600"></i>
+                </button>
+            </header>
+
+            <!-- Sidebar -->
+            <aside id="sidebar" class="w-full lg:w-64 bg-white shadow-md flex-shrink-0 transform lg:translate-x-0 transition-transform duration-300 lg:relative fixed inset-y-0 right-0 z-40 lg:z-auto">
+                <div class="p-4 border-b">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xl md:text-2xl font-bold text-blue-600 text-center flex-1">لوحة التحكم</h2>
+                        <button id="close-sidebar" class="lg:hidden p-2 rounded-lg hover:bg-slate-100">
+                            <i data-lucide="x" class="w-5 h-5 text-slate-600"></i>
+                        </button>
+                    </div>
+                </div>
+                <nav class="mt-6">
+                    <a href="#" id="nav-dashboard" class="nav-link flex items-center px-6 py-3 text-slate-700 bg-blue-50 hover:bg-blue-100 border-r-4 border-blue-500">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5 ml-3"></i>
+                        <span>الرئيسية</span>
+                    </a>
+                    <a href="#" id="nav-invoices" class="nav-link flex items-center px-6 py-3 text-slate-600 hover:bg-blue-100">
+                        <i data-lucide="file-text" class="w-5 h-5 ml-3"></i>
+                        <span>الفواتير</span>
+                    </a>
+                    <a href="#" id="nav-settings" class="nav-link flex items-center px-6 py-3 text-slate-600 hover:bg-blue-100">
+                        <i data-lucide="settings" class="w-5 h-5 ml-3"></i>
+                        <span>الإعدادات</span>
+                    </a>
+                    <a href="#" id="logout-button" class="flex items-center px-6 py-3 text-slate-600 hover:bg-blue-100 absolute bottom-4 w-full lg:w-64">
+                        <i data-lucide="log-out" class="w-5 h-5 ml-3"></i>
+                        <span>تسجيل الخروج</span>
+                    </a>
+                </nav>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 overflow-y-auto">
+                <!-- Desktop Header -->
+                <header class="hidden lg:flex bg-white shadow-sm p-4 justify-between items-center">
+                    <h1 id="desktop-page-title" class="text-xl font-semibold text-slate-800">لوحة التحكم الرئيسية</h1>
+                    <div class="flex items-center">
+                        <span id="user-display-name" class="text-slate-600"></span>
+                        <i data-lucide="user-circle" class="w-8 h-8 text-slate-400 mr-2"></i>
+                    </div>
+                </header>
+
+                <!-- Dashboard Page -->
+                <div id="dashboard-page" class="page-content">
+                    <div class="p-4 md:p-6 lg:p-8">
+                        <!-- Summary Cards -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                            <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">إجمالي الدخل</p>
+                                    <p id="total-revenue" class="text-xl md:text-2xl font-bold text-slate-800">0.00 $</p>
+                                </div>
+                                <div class="bg-blue-100 p-3 rounded-full">
+                                    <i data-lucide="dollar-sign" class="w-5 h-5 md:w-6 md:h-6 text-blue-500"></i>
+                                </div>
+                            </div>
+                            <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">عدد الفواتير</p>
+                                    <p id="total-invoices" class="text-xl md:text-2xl font-bold text-slate-800">0</p>
+                                </div>
+                                <div class="bg-green-100 p-3 rounded-full">
+                                    <i data-lucide="receipt" class="w-5 h-5 md:w-6 md:h-6 text-green-500"></i>
+                                </div>
+                            </div>
+                            <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">فواتير اليوم</p>
+                                    <p id="today-invoices" class="text-xl md:text-2xl font-bold text-slate-800">0</p>
+                                </div>
+                                <div class="bg-purple-100 p-3 rounded-full">
+                                    <i data-lucide="calendar" class="w-5 h-5 md:w-6 md:h-6 text-purple-500"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Charts and Recent Invoices -->
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6 mt-6 md:mt-8">
+                            <!-- Sales Chart -->
+                            <div class="lg:col-span-2 bg-white p-4 md:p-6 rounded-xl shadow-sm">
+                                <h3 class="text-lg font-semibold text-slate-800 mb-4">ملخص المبيعات (آخر 7 أيام)</h3>
+                                <div class="h-64 md:h-80">
+                                    <canvas id="salesChart"></canvas>
+                                </div>
+                            </div>
+                            <!-- Recent Invoices -->
+                            <div class="bg-white p-4 md:p-6 rounded-xl shadow-sm">
+                                <h3 class="text-lg font-semibold text-slate-800 mb-4">أحدث الفواتير</h3>
+                                <div id="recent-invoices-list" class="space-y-3 md:space-y-4">
+                                    <!-- Invoices will be dynamically inserted here -->
+                                    <p class="text-slate-400 text-center py-4">جاري تحميل الفواتير...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Invoices Page -->
+                <div id="invoices-page" class="page-content hidden">
+                    <div class="p-4 md:p-6 lg:p-8">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                            <h2 class="text-2xl font-bold text-slate-800 mb-4 md:mb-0">جميع الفواتير</h2>
+                            <div class="flex flex-col sm:flex-row gap-3 filters-row">
+                                <select id="filter-invoices" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="all">جميع الفواتير</option>
+                                    <option value="today">فواتير اليوم</option>
+                                    <option value="week">فواتير الأسبوع</option>
+                                    <option value="month">فواتير الشهر</option>
+                                </select>
+                                <select id="filter-employee" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="all">كل الموظفين</option>
+                                </select>
+                                <select id="filter-source" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="all">كل المصادر</option>
+                                    <option value="طاولة">طاولة</option>
+                                    <option value="جهاز">جهاز</option>
+                                    <option value="كافتيريا">كافتيريا</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Invoices Table -->
+                        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full">
+                                    <thead class="bg-slate-50">
+                                        <tr>
+                                            <th class="px-4 py-3 text-right font-semibold text-slate-600">رقم الفاتورة</th>
+                                            <th class="px-4 py-3 text-right font-semibold text-slate-600">التاريخ</th>
+                                            <th class="px-4 py-3 text-right font-semibold text-slate-600">الموظف</th>
+                                            <th class="px-4 py-3 text-right font-semibold text-slate-600">المصدر</th>
+                                            <th class="px-4 py-3 text-center font-semibold text-slate-600">المبلغ</th>
+                                            <th class="px-4 py-3 text-center font-semibold text-slate-600">الإجراءات</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="invoices-table-body" class="bg-white divide-y divide-slate-200">
+                                        <!-- Invoices will be dynamically inserted here -->
+                                        <tr>
+                                            <td colspan="6" class="px-4 py-8 text-center text-slate-400">
+                                                <div class="flex flex-col items-center">
+                                                    <div class="loading-spinner mb-2"></div>
+                                                    <p>جاري تحميل الفواتير...</p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Pagination -->
+                        <div class="flex justify-between items-center mt-6">
+                            <div class="text-sm text-slate-500">
+                                عرض <span id="showing-start">1</span> إلى <span id="showing-end">10</span> من <span id="total-count">0</span> فاتورة
+                            </div>
+                            <div class="flex gap-2">
+                                <button id="prev-page" class="px-3 py-2 text-sm border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                                    السابق
+                                </button>
+                                <button id="next-page" class="px-3 py-2 text-sm border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                                    التالي
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Settings Page -->
+                <div id="settings-page" class="page-content hidden">
+                    <div class="p-4 md:p-6 lg:p-8">
+                        <div class="max-w-4xl mx-auto">
+                            <h2 class="text-2xl font-bold text-slate-800 mb-6">الإعدادات</h2>
+                            
+                            <!-- Theme Settings -->
+                            <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+                                <h3 class="text-lg font-semibold text-slate-800 mb-4 flex items-center">
+                                    <i data-lucide="palette" class="w-5 h-5 ml-2 text-blue-500"></i>
+                                    إعدادات المظهر
+                                </h3>
+                                <div class="space-y-4">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="font-medium text-slate-700">الوضع الليلي</p>
+                                            <p class="text-sm text-slate-500">تبديل بين الوضع الليلي والمضيء</p>
+                                        </div>
+                                        <div class="flex items-center">
+                                            <button id="theme-toggle" class="theme-toggle-btn" role="switch" aria-checked="false">
+                                                <span class="toggle-thumb">
+                                                    <i class="toggle-icon sun" data-lucide="sun"></i>
+                                                    <i class="toggle-icon moon" data-lucide="moon" style="display:none;"></i>
+                                                </span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="font-medium text-slate-700">تطبيق تلقائي</p>
+                                            <p class="text-sm text-slate-500">تطبيق الوضع الليلي تلقائياً حسب تفضيلات النظام</p>
+                                        </div>
+                                        <div class="flex items-center">
+                                            <button id="auto-theme-toggle" class="auto-theme-toggle-btn" role="switch" aria-checked="true">
+                                                <span class="toggle-thumb">
+                                                    <i class="toggle-icon" data-lucide="monitor"></i>
+                                                </span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Day Start Time Settings -->
+                            <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+                                <h3 class="text-lg font-semibold text-slate-800 mb-4 flex items-center">
+                                    <i data-lucide="clock" class="w-5 h-5 ml-2 text-green-500"></i>
+                                    إعدادات وقت بدء اليوم
+                                </h3>
+                                <div class="space-y-4">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="font-medium text-slate-700">وقت بدء اليوم</p>
+                                            <p class="text-sm text-slate-500">تحديد الوقت الذي يبدأ فيه اليوم الجديد</p>
+                                        </div>
+                                        <span id="current-day-start-label">وقت بدء اليوم الحالي: <span id="current-day-start-display">06:00</span></span>
+                                        <button id="open-day-start-modal" class="ml-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-200">تعديل</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <!-- Invoice Detail Modal -->
+    <div id="invoice-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50 p-4">
+        <div id="modal-content" class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto transform transition-all">
+            <div class="flex justify-between items-center border-b pb-3 p-4 md:p-6">
+                <h3 class="text-xl md:text-2xl font-bold text-slate-800">تفاصيل الفاتورة</h3>
+                <button id="close-modal-button" class="p-2 rounded-full hover:bg-slate-100">
+                    <i data-lucide="x" class="w-6 h-6 text-slate-500"></i>
+                </button>
+            </div>
+            <div class="p-4 md:p-6">
+                <!-- Invoice details will be populated here -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div><strong>رقم الفاتورة:</strong> <span id="modal-invoice-id"></span></div>
+                    <div><strong>تاريخ الإنشاء:</strong> <span id="modal-invoice-date"></span></div>
+                    <div><strong>الموظف:</strong> <span id="modal-employee-name"></span></div>
+                    <div><strong>المصدر:</strong> <span id="modal-source-name"></span></div>
+                </div>
+                <div class="mt-6">
+                    <h4 class="font-semibold text-slate-700 mb-2">المنتجات والخدمات</h4>
+                    <div class="border rounded-lg overflow-x-auto">
+                        <table class="min-w-full">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-3 md:px-4 py-2 text-right font-semibold text-slate-600 text-sm">المنتج/الخدمة</th>
+                                    <th class="px-3 md:px-4 py-2 text-center font-semibold text-slate-600 text-sm">الكمية</th>
+                                    <th class="px-3 md:px-4 py-2 text-center font-semibold text-slate-600 text-sm">السعر</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-items-table" class="bg-white divide-y divide-slate-200">
+                                <!-- Items will be inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="mt-6 pt-4 border-t flex flex-col md:flex-row justify-end items-center space-y-2 md:space-y-0 md:space-x-4 md:space-x-reverse">
+                     <div><span class="text-slate-500">الخصم:</span> <span id="modal-discount" class="font-bold"></span></div>
+                     <div class="text-lg md:text-xl"><span class="text-slate-500">الإجمالي:</span> <span id="modal-total-amount" class="font-bold text-blue-600"></span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module" src="js/firebase-config.js"></script>
+    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/dashboard.js"></script>
+    <script type="module" src="js/charts.js"></script>
+    <script type="module" src="js/modal.js"></script>
+    <script type="module" src="js/navigation.js"></script>
+    <script type="module" src="js/invoices.js"></script>
+    <script type="module" src="js/settings.js"></script>
+
+    <!-- مودال جديد لتحديد وقت بدء اليوم -->
+    <div id="new-day-start-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+      <div class="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-xs p-6 text-right border border-slate-200 dark:border-slate-700 transition-colors">
+        <h3 class="text-lg font-bold mb-4 text-slate-800 dark:text-slate-100">تحديد وقت بدء اليوم</h3>
+        <label for="new-day-start-time-input" class="block mb-2 text-slate-700 dark:text-slate-200">الوقت</label>
+        <input type="time" id="new-day-start-time-input" value="06:00" class="w-full px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-slate-50 dark:bg-slate-700 text-slate-800 dark:text-slate-100 mb-6 transition-colors">
+        <div class="flex gap-2 justify-end">
+          <button id="cancel-new-day-start" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">إلغاء</button>
+          <button id="save-new-day-start" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">حفظ</button>
+        </div>
+      </div>
+    </div>
+</body>
+</html> 

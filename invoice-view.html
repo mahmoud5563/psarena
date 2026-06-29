@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عرض الفاتورة</title>
+    <link rel="stylesheet" href="styles/main.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // تفعيل الوضع الليلي تلقائياً حسب تفضيل النظام
+      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark');
+      }
+    </script>
+</head>
+<body class="bg-slate-100 dark:bg-slate-900 antialiased flex items-center justify-center min-h-screen">
+    <div id="loading-screen" class="fixed inset-0 bg-white dark:bg-slate-900 z-50 flex items-center justify-center">
+        <div class="text-center">
+            <div class="loading-spinner mx-auto mb-4" style="width: 40px; height: 40px;"></div>
+            <p class="text-slate-600 dark:text-slate-300 font-semibold">جاري تحميل الفاتورة...</p>
+        </div>
+    </div>
+    <div class="fixed top-4 right-4 z-50">
+        <button id="back-to-settings" class="flex items-center justify-center p-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-full shadow transition-colors" title="رجوع">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+        </button>
+    </div>
+    <div id="invoice-container" class="bg-white dark:bg-slate-800 rounded-xl shadow-lg p-8 max-w-2xl w-full mt-8" style="display:none">
+        <h1 class="text-2xl font-bold text-blue-700 dark:text-blue-400 mb-6 text-center">فاتورة رقم <span id="invoice-id"></span></h1>
+        <div class="mb-4 flex flex-col md:flex-row md:justify-between gap-2">
+            <div><strong class="dark:text-slate-200">التاريخ:</strong> <span id="invoice-date" class="dark:text-slate-300"></span></div>
+            <div><strong class="dark:text-slate-200">الموظف:</strong> <span id="employee-name" class="dark:text-slate-300"></span></div>
+            <div><strong class="dark:text-slate-200">المصدر:</strong> <span id="source-name" class="dark:text-slate-300"></span></div>
+        </div>
+        <div class="mb-6">
+            <h2 class="font-semibold text-slate-700 dark:text-slate-200 mb-2">المنتجات والخدمات</h2>
+            <div class="border dark:border-slate-700 rounded-lg overflow-x-auto">
+                <table class="min-w-full">
+                    <thead class="bg-slate-50 dark:bg-slate-700">
+                        <tr>
+                            <th class="px-3 py-2 text-right font-semibold text-slate-600 dark:text-slate-200 text-sm">المنتج/الخدمة</th>
+                            <th class="px-3 py-2 text-center font-semibold text-slate-600 dark:text-slate-200 text-sm">الكمية</th>
+                            <th class="px-3 py-2 text-center font-semibold text-slate-600 dark:text-slate-200 text-sm">السعر</th>
+                        </tr>
+                    </thead>
+                    <tbody id="items-table" class="bg-white dark:bg-slate-800 divide-y divide-slate-200 dark:divide-slate-700">
+                        <!-- Items will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="flex flex-col md:flex-row justify-end items-center gap-4 border-t dark:border-slate-700 pt-4">
+            <div><span class="text-slate-500 dark:text-slate-300">الخصم:</span> <span id="discount" class="font-bold dark:text-slate-200"></span></div>
+            <div class="text-lg md:text-xl"><span class="text-slate-500 dark:text-slate-300">الإجمالي:</span> <span id="total-amount" class="font-bold text-blue-600 dark:text-blue-400"></span></div>
+        </div>
+    </div>
+    <script type="module">
+        import { db } from './js/firebase-config.js';
+        import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        // دالة تنسيق العملة
+        function formatCurrency(amount) {
+            return amount ? amount.toLocaleString('ar-EG', { style: 'currency', currency: 'EGP' }) : '0 ج.م';
+        }
+        // جلب id من الرابط
+        const urlParams = new URLSearchParams(window.location.search);
+        const invoiceId = urlParams.get('id');
+        const invoiceContainer = document.getElementById('invoice-container');
+        const loadingScreen = document.getElementById('loading-screen');
+        if (!invoiceId) {
+            invoiceContainer.innerHTML = '<p class="text-red-500 text-center">لم يتم تحديد رقم الفاتورة.</p>';
+            loadingScreen.style.display = 'none';
+            invoiceContainer.style.display = '';
+            setTimeout(() => { window.location.href = 'login.html'; }, 1200);
+        } else {
+            const auth = getAuth();
+            onAuthStateChanged(auth, async (user) => {
+                if (!user) {
+                    invoiceContainer.innerHTML = '<p class="text-red-500 text-center">يجب تسجيل الدخول لعرض الفاتورة.</p>';
+                    loadingScreen.style.display = 'none';
+                    invoiceContainer.style.display = '';
+                    setTimeout(() => { window.location.href = 'login.html'; }, 1200);
+                    return;
+                }
+                const docRef = doc(db, 'invoices', invoiceId);
+                const docSnap = await getDoc(docRef);
+                if (!docSnap.exists()) {
+                    invoiceContainer.innerHTML = '<p class="text-red-500 text-center">الفاتورة غير موجودة.</p>';
+                    loadingScreen.style.display = 'none';
+                    invoiceContainer.style.display = '';
+                    return;
+                }
+                const invoice = docSnap.data();
+                if (invoice.firebase_uid !== user.uid) {
+                    invoiceContainer.innerHTML = '<p class="text-red-500 text-center">غير مسموح لك بعرض هذه الفاتورة.</p>';
+                    loadingScreen.style.display = 'none';
+                    invoiceContainer.style.display = '';
+                    return;
+                }
+                document.getElementById('invoice-id').textContent = invoice.local_report_id || invoiceId;
+                // التاريخ
+                let dateText = 'غير متوفر';
+                if (invoice.created_at) {
+                    if (typeof invoice.created_at.toDate === 'function') {
+                        dateText = invoice.created_at.toDate().toLocaleString('ar-EG');
+                    } else if (invoice.created_at instanceof Date) {
+                        dateText = invoice.created_at.toLocaleString('ar-EG');
+                    } else if (typeof invoice.created_at === 'string') {
+                        try {
+                            const date = new Date(invoice.created_at);
+                            dateText = date.toLocaleString('ar-EG');
+                        } catch (e) {
+                            dateText = invoice.created_at;
+                        }
+                    } else if (typeof invoice.created_at === 'number') {
+                        try {
+                            const date = new Date(invoice.created_at);
+                            dateText = date.toLocaleString('ar-EG');
+                        } catch (e) {
+                            dateText = 'غير متوفر';
+                        }
+                    }
+                }
+                document.getElementById('invoice-date').textContent = dateText;
+                document.getElementById('employee-name').textContent = invoice.employee_name || 'غير متوفر';
+                document.getElementById('source-name').textContent = invoice.source_name || 'غير متوفر';
+                document.getElementById('discount').textContent = formatCurrency(invoice.discount || 0);
+                document.getElementById('total-amount').textContent = formatCurrency(invoice.total_amount || 0);
+                // المنتجات
+                const itemsTable = document.getElementById('items-table');
+                itemsTable.innerHTML = '';
+                if (invoice.items && Array.isArray(invoice.items)) {
+                    invoice.items.forEach(item => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td class="px-3 py-3 text-right text-sm">${item.name}</td>
+                            <td class="px-3 py-3 text-center text-sm">${item.quantity}</td>
+                            <td class="px-3 py-3 text-center text-sm">${formatCurrency(item.price)}</td>
+                        `;
+                        itemsTable.appendChild(row);
+                    });
+                }
+                loadingScreen.style.display = 'none';
+                invoiceContainer.style.display = '';
+            });
+        }
+    </script>
+    <!-- زر الرجوع -->
+    <script>
+        document.getElementById('back-to-settings').onclick = function() {
+            // يرجع المستخدم إلى صفحة الإعدادات في النظام
+            if (window.opener) {
+                window.close();
+            } else {
+                window.location.href = 'index.html#settings-page';
+            }
+        };
+    </script>
+</body>
+</html> 
